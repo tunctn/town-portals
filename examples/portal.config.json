@@ -1,0 +1,17 @@
+{
+  "self": { "name": "My Town", "url": "http://localhost:8765/examples/" },
+  "destination": {
+    "name": "Warsaw",
+    "url": "https://warsaw.pawelwrzosek.com",
+    "image": "../assets/warsaw.jpg"
+  },
+  "position": [0, 0, -6],
+  "rotationY": 0,
+  "board": {
+    "title": "A new link",
+    "place": "My Town – Warsaw",
+    "body": ["Somewhere far away, someone built a world of their own."],
+    "hint": "warsaw.pawelwrzosek.com"
+  },
+  "sticker": true
+}

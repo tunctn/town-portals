@@ -1,0 +1,12 @@
+{
+  "protocol": 1,
+  "portals": [
+    {
+      "id": "warsaw",
+      "name": "Warsaw",
+      "url": "https://warsaw.pawelwrzosek.com",
+      "creator": "https://x.com/wzs",
+      "image": "assets/warsaw.jpg"
+    }
+  ]
+}

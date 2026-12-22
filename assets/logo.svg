@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -140 280 280" role="img" aria-label="Town Portals">
+  <circle r="140" fill="#eef0ec"/>
+  <g fill="none" stroke="#16292b">
+    <circle r="118" stroke-width="22"/>
+    <circle r="80" stroke-width="5"/>
+  </g>
+</svg>

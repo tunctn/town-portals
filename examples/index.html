@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town Portals demo</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #111; font: 15px/1.5 system-ui, sans-serif; color: #fff; }
+  .box { position: fixed; background: #000b; border-radius: 12px; padding: 10px 16px; }
+  #help { left: 12px; top: 12px; }
+  #prompt { left: 50%; bottom: 24px; transform: translateX(-50%); }
+  #card { left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 32rem; text-align: center; }
+  [hidden] { display: none; }
+</style>
+<div class="box" id="help">WASD move · drag to look · F use · N night</div>
+<div class="box" id="prompt" hidden></div>
+<div class="box" id="card" hidden></div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as T from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { createPortal, readArrival, resolveArrival } from "../src/index.js";
+
+const config = await (await fetch("./portal.config.json")).json();
+const $ = (id) => document.getElementById(id);
+
+// Arrived through another portal: offer the way back. The player still chooses.
+const registry = (await (await fetch("../portals.json")).json()).portals;
+const back = resolveArrival(readArrival(), registry);
+let destination = config.destination;
+if (back) {
+  // Listed pictures are paths from the repository root.
+  destination = { ...back, image: back.image && `../${back.image}` };
+  $("help").textContent += ` · You came from ${back.name}${back.listed ? "" : " (not in the town list)"}`;
+}
+
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = T.AgXToneMapping;
+document.body.prepend(renderer.domElement);
+
+const scene = new T.Scene();
+scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new T.PerspectiveCamera(65, innerWidth / innerHeight, 0.05, 200);
+camera.position.set(0, 1.65, 1.5);
+const ground = new T.Mesh(new T.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x77736c, roughness: 0.9 }));
+ground.receiveShadow = true;
+const sun = new T.DirectionalLight(0xfff0dc, 3);
+sun.position.set(6, 10, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
+const sky = new T.HemisphereLight(0xbcd4ff, 0x57514a, 0.8);
+scene.add(ground, sun, sun.target, sky);
+
+const portal = createPortal({
+  self: config.self,
+  destination,
+  board: back ? { ...config.board, place: `${config.self.name} – ${back.name}`, hint: new URL(back.url).host } : config.board,
+  sticker: config.sticker,
+  onRead: (text) => {
+    $("card").hidden = !$("card").hidden;
+    $("card").replaceChildren(...[`${text.title} · ${text.place}`, ...text.body, text.hint].map((line) =>
+      Object.assign(document.createElement("p"), { textContent: line })));
+  },
+});
+portal.group.position.set(...config.position);
+portal.group.rotation.y = config.rotationY;
+scene.add(portal.group);
+sun.target.position.copy(portal.group.position);
+
+let yaw = 0, pitch = 0.05, night = 0;
+const keys = new Set();
+const setNight = (value) => {
+  night = value;
+  sun.intensity = night ? 0.12 : 3;
+  sky.intensity = night ? 0.15 : 0.8;
+  scene.environmentIntensity = night ? 0.12 : 1;
+  scene.background = new T.Color(night ? 0x0a0e1a : 0x9dbbe0);
+};
+setNight(0);
+addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  keys.add(key);
+  if (e.repeat) return;
+  if (key === "n") setNight(night ? 0 : 1);
+  if (key === "f") portal.interactions(camera)[0]?.use();
+  else $("card").hidden = true;
+});
+addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => keys.clear());
+addEventListener("pointermove", (e) => {
+  if (!(e.buttons & 1)) return;
+  yaw -= e.movementX * 0.004;
+  pitch = T.MathUtils.clamp(pitch - e.movementY * 0.004, -1.2, 1.2);
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Arriving: straight into the world, in front of the portal, out of the white.
+if (back) {
+  const out = new T.Vector3(0, 0, 2).applyAxisAngle(camera.up, portal.group.rotation.y).add(portal.group.position);
+  camera.position.set(out.x, camera.position.y, out.z);
+  yaw = portal.group.rotation.y + Math.PI;
+  const white = Object.assign(document.createElement("div"), { style: "position:fixed;inset:0;background:#fff;pointer-events:none;transition:opacity 1.2s" });
+  document.body.append(white);
+  white.getBoundingClientRect();
+  white.style.opacity = 0;
+}
+
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  const forward = keys.has("w") - keys.has("s"), side = keys.has("d") - keys.has("a");
+  const x = camera.position.x + (-Math.sin(yaw) * forward + Math.cos(yaw) * side) * 2.5 * dt;
+  const z = camera.position.z + (-Math.cos(yaw) * forward - Math.sin(yaw) * side) * 2.5 * dt;
+  if (!portal.blocks(x, z)) camera.position.set(x, camera.position.y, z);
+  camera.rotation.set(pitch, yaw, 0, "YXZ");
+  portal.update({ camera, night });
+  const action = portal.interactions(camera)[0];
+  $("prompt").hidden = !action;
+  if (action) $("prompt").textContent = `F · ${action.label}`;
+  renderer.render(scene, camera);
+});
+window.demo = { camera, portal, look: (y, p = 0) => { yaw = y; pitch = p; }, setNight };
+</script>
+</html>
