@@ -11,7 +11,11 @@ import { plateLabel, warningLabel } from "./labels.js";
 function boardTextures(text) {
   const W = 1024,
     H = 2048;
-  const sheet = () => Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const sheet = (scale = 1) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: W * scale, height: H * scale });
+    canvas.getContext("2d").scale(scale, scale);
+    return canvas;
+  };
   let seed = 97;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -110,7 +114,7 @@ function boardTextures(text) {
   c.globalCompositeOperation = "source-over";
 
   // Behind it two tubes: brighter down the middle, dim towards the frame.
-  const glow = sheet();
+  const glow = sheet(0.5); // soft light: half size is enough
   const l = glow.getContext("2d");
   l.fillStyle = "#8d8a80";
   l.fillRect(0, 0, W, H);

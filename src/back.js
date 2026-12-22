@@ -12,8 +12,9 @@ export function backCover(wheel, shell, dark, { plate, sticker }) {
   wheel.add(solid(ring([[0.001, -0.42], ...groove(0.66), ...groove(1.08), [R - 0.2, -0.42, 0.07], [R - 0.14, -0.34]]), shell, 0, 0, 0));
   const steel = new T.MeshStandardMaterial({ color: 0x8e8c86, metalness: 1, roughness: 0.34 });
   const brushed = document.createElement("canvas");
-  brushed.width = brushed.height = 1024;
+  brushed.width = brushed.height = 512;
   const g = brushed.getContext("2d");
+  g.scale(0.5, 0.5); // drawn in 1024 units
   g.fillStyle = "#808080";
   g.fillRect(0, 0, 1024, 1024);
   let seed = 11;
